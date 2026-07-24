@@ -144,6 +144,16 @@ version/date-released above. Do not swap it for a version DOI on a
 future release; that would reintroduce exactly the staleness problem
 this section exists to prevent.
 
+**`CHANGELOG.md` needs a new dated section per release, moved out of
+`## [Unreleased]`.** Before tagging: rename `## [Unreleased]`'s
+contents to `## [vX.Y.Z] - YYYY-MM-DD` (today's date, matching
+`CITATION.cff`'s `date-released`), then add a fresh empty
+`## [Unreleased]` above it for whatever lands next. A "Verify
+CHANGELOG.md has an entry for this tag" step in `release.yml` enforces
+this the same way as the checks above: it fails the release if
+`CHANGELOG.md` has no `## [vX.Y.Z] - ` heading for the tag being
+pushed, or if that heading's date is invalid or in the future.
+
 ## Scope discipline
 
 If a change isn't part of what you're actually fixing, don't make it —

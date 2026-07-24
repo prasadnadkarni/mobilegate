@@ -46,13 +46,68 @@ archives:
 checksum:
   name_template: "checksums.txt"
 
-# No signing configured yet (cosign/GPG) — a real gap for a security
-# tool's own release artifacts, not an oversight being glossed over.
-# action.yml verifies the downloaded archive against checksums.txt,
-# which protects against transport corruption and a compromised CDN
-# mirror, but not against a compromised release process itself (a
-# signature would). Revisit if/when this project has a real release
-# key management story, not as a first-release afterthought.
+# SPDX-JSON SBOM per archive, via syft (goreleaser's default SBOM
+# command — installed as a release.yml step, see that file). Docker
+# images are deliberately NOT covered here: goreleaser's own docs say
+# container images it builds "are not available to be cataloged by
+# the SBOM tool" — confirmed against goreleaser.com/customization/sbom
+# before treating archives-only as a documented limitation rather than
+# an oversight.
+sboms:
+  - id: archive
+    artifacts: archive
+    documents:
+      - "${artifact}.spdx.json"
+    args: ["$artifact", "--output", "spdx-json=$document"]
+
+# Keyless (OIDC) cosign signing — no private key to generate, store,
+# leak, or rotate. This is what closes the gap the "no signing
+# configured yet" comment used to note here: action.yml's checksum
+# verification protects against transport corruption or a compromised
+# CDN mirror, but not against a compromised release *process* — e.g. a
+# leaked HOMEBREW_TAP_GITHUB_TOKEN (see release.yml) could publish a
+# malicious Homebrew formula, but couldn't produce artifacts that
+# verify against this repo's own GitHub Actions OIDC identity, since
+# that would need control of the Actions run itself, a materially
+# higher bar than a leaked PAT. See README's "Verifying releases" for
+# the corresponding `cosign verify-blob`/`cosign verify` commands.
+#
+# Signs checksums.txt only, not each archive/SBOM individually:
+# checksums.txt's own hashes cover every archive AND every SBOM above
+# (goreleaser includes both in the checksum manifest), so one verified
+# signature over checksums.txt transitively covers everything else via
+# `sha256sum -c`.
+#
+# `--bundle` (one combined `.sigstore.json`, not separate `.pem`/`.sig`
+# files) is the cosign v3 syntax; `--yes` skips the interactive
+# confirmation prompt; no `COSIGN_EXPERIMENTAL` env var is needed —
+# that was a cosign v1.x requirement, and keyless signing has been
+# stable (non-experimental) since cosign v2.0.0. Verified against
+# goreleaser's own reference implementation
+# (github.com/goreleaser/example-supply-chain) before writing this,
+# not assumed from memory — this exact syntax has changed across both
+# cosign and goreleaser versions.
+signs:
+  - cmd: cosign
+    signature: "${artifact}.sigstore.json"
+    args:
+      - sign-blob
+      - "--bundle=${signature}"
+      - "${artifact}"
+      - "--yes"
+    artifacts: checksum
+    output: true
+
+# Same keyless approach, for the ghcr.io image itself — signs the
+# pushed image by reference. Same cosign v3 / no-COSIGN_EXPERIMENTAL
+# reasoning as signs: above.
+docker_signs:
+  - cmd: cosign
+    output: true
+    args:
+      - sign
+      - "${artifact}"
+      - "--yes"
 
 # Homebrew tap — `brew install prasadnadkarni/tap/mobilegate`. Uses the
 # `brews` block, not the newer `homebrew_casks` goreleaser now suggests
@@ -135,3 +190,11 @@ changelog:
     exclude:
       - "^docs:"
       - "^test:"
+  # This drives GoReleaser's own auto-generated GitHub release body (a
+  # raw commit list since the last tag) — separate from CHANGELOG.md at
+  # the repo root, which is hand-curated, Keep a Changelog-formatted,
+  # and summarizes what changed per release rather than listing every
+  # commit. Both are kept deliberately: this one for the release page,
+  # CHANGELOG.md for anyone browsing the repo who doesn't want to read
+  # git log. See CONTRIBUTING.md's "Cutting a release" for the
+  # CHANGELOG.md checklist.
