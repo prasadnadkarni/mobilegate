@@ -174,7 +174,15 @@ jobs:
       # goreleaser-action step runs. Same install pattern goreleaser's
       # own reference supply-chain example uses
       # (github.com/goreleaser/example-supply-chain).
-      - uses: sigstore/cosign-installer@v4
+      # sigstore/cosign-installer pins to an exact release, not a moving
+      # major-version tag like this repo's other action pins: unlike
+      # actions/checkout, docker/setup-qemu-action, etc., that repo does
+      # not publish a `v4` moving tag (confirmed against its own tag
+      # list, not assumed — v0.5.0's first tag push failed at "Set up
+      # job" with "unable to resolve action ... unable to find version
+      # v4" before this was caught). Bump this by hand when a newer
+      # cosign-installer release is needed.
+      - uses: sigstore/cosign-installer@v4.1.2
       - uses: anchore/sbom-action/download-syft@v0
 
       - uses: goreleaser/goreleaser-action@v7
