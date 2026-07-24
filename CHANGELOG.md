@@ -10,6 +10,8 @@ own bare-number convention.
 
 ## [Unreleased]
 
+## [v0.5.0] - 2026-07-24
+
 ### Added
 
 - Keyless (OIDC) Cosign signing of release archives (via `checksums.txt`)
