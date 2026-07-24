@@ -16,6 +16,7 @@ on:
 permissions:
   contents: write # goreleaser needs this to create the GitHub release and upload assets
   packages: write # goreleaser needs this to push the Docker image to ghcr.io
+  id-token: write # needed for keyless (OIDC) cosign signing — see .goreleaser.yml's signs:/docker_signs: blocks
 
 jobs:
   goreleaser:
@@ -112,6 +113,42 @@ jobs:
 
           echo "CITATION.cff version matches $tag, date-released ($cff_date) is not in the future"
 
+      # CHANGELOG.md is the same class of hand-written prose as the two
+      # checks above, but the failure mode is "missing" rather than
+      # "stale": nothing else in this pipeline notices if a release ships
+      # with no CHANGELOG.md entry at all, or one whose heading doesn't
+      # match the tag being pushed. See CONTRIBUTING.md's "Cutting a
+      # release" for the checklist this enforces.
+      - name: Verify CHANGELOG.md has an entry for this tag
+        run: |
+          tag="${{ github.ref_name }}"
+          today="$(date -u +%Y-%m-%d)"
+
+          # Fixed-string match (grep -F), not a tag-embedded regex: the
+          # tag contains literal dots, which would otherwise match any
+          # character as an unescaped regex metachar.
+          heading_line=$(grep -m1 -F "## [$tag] - " CHANGELOG.md || true)
+
+          if [ -z "$heading_line" ]; then
+            echo "::error::CHANGELOG.md has no '## [$tag] - YYYY-MM-DD' heading — add one before tagging a release"
+            exit 1
+          fi
+
+          entry_date="${heading_line#"## [$tag] - "}"
+          entry_epoch=$(date -u -d "$entry_date" +%s 2>/dev/null)
+          if [ -z "$entry_epoch" ]; then
+            echo "::error::CHANGELOG.md's $tag heading date ($entry_date) isn't a valid ISO 8601 date (YYYY-MM-DD)"
+            exit 1
+          fi
+          today_epoch=$(date -u -d "$today" +%s)
+
+          if [ "$entry_epoch" -gt "$today_epoch" ]; then
+            echo "::error::CHANGELOG.md's $tag entry is dated in the future ($entry_date, today is $today UTC)"
+            exit 1
+          fi
+
+          echo "CHANGELOG.md has a $tag entry dated $entry_date"
+
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -130,6 +167,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      # cosign for .goreleaser.yml's signs:/docker_signs: blocks, syft
+      # for its sboms: block — both invoked by goreleaser as external
+      # commands, so both need to already be on PATH before the
+      # goreleaser-action step runs. Same install pattern goreleaser's
+      # own reference supply-chain example uses
+      # (github.com/goreleaser/example-supply-chain).
+      - uses: sigstore/cosign-installer@v4
+      - uses: anchore/sbom-action/download-syft@v0
 
       - uses: goreleaser/goreleaser-action@v7
         with:
