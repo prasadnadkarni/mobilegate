@@ -1,0 +1,7 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/prasadnadkarni/mobilegate/security/advisories/new
+    about: >-
+      Do not open a public issue for a security vulnerability. Use GitHub's
+      private vulnerability reporting (linked here) instead — see SECURITY.md.

@@ -64,6 +64,19 @@ repo don't hit push protection on a string that never needed that
 shape. If you're adding a fixture and it doesn't need a
 provider-key-like format to test what it's testing, don't give it one.
 
+**`.gitleaks.toml` at the repo root allowlists the known fixture
+locations** (`internal/engine/mg001_fixtures_test.go`,
+`internal/engine/secrets_test.go`, `testdata/`) so the gitleaks CLI —
+and any gitleaks-based CI step — doesn't flag MobileGate's own
+deliberately-planted synthetic credentials. A new fixture file with a
+provider-key-like string in a location not already covered needs a
+path added there too; keep the addition scoped to that exact new
+path, not a broad glob, so a real secret elsewhere in the repo still
+gets caught. **This does not disable GitHub's own push protection** —
+that's a separate scanner with its own allowlisting mechanism ("Allow
+secret" in the GitHub UI, per detection, when it fires, per the
+paragraph above). `.gitleaks.toml` only affects the gitleaks CLI.
+
 ## Build and test
 
 ```sh
