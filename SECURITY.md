@@ -6,6 +6,50 @@ Only the most recent release receives security fixes. Older tags are not
 patched — upgrade to the latest release.
 
 
+## Verifying Releases
+
+Release artifacts are signed with [Cosign](https://github.com/sigstore/cosign)
+in keyless mode (Sigstore / GitHub OIDC — there is no long-lived signing key to
+compromise). The signature is the primary integrity control; the published
+`checksums.txt` is a secondary check. A valid Cosign signature binds the
+artifact to this repository's release workflow at a specific tag, so a
+verification failure is the strongest possible tamper signal — treat it as one.
+
+**Verify a downloaded binary** (via the signed `checksums.txt`, which covers
+every archive):
+
+```sh
+cosign verify-blob checksums.txt \
+  --bundle checksums.txt.sigstore.json \
+  --certificate-identity-regexp 'https://github\.com/prasadnadkarni/mobilegate/\.github/workflows/release\.yml@refs/tags/.+' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+Then confirm your downloaded archive's SHA-256 appears in the now-verified
+`checksums.txt`.
+
+**Verify the container image:**
+
+```sh
+cosign verify ghcr.io/prasadnadkarni/mobilegate:latest \
+  --certificate-identity-regexp 'https://github\.com/prasadnadkarni/mobilegate/\.github/workflows/release\.yml@refs/tags/.+' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The certificate identity must resolve to this repository's `release.yml`
+workflow at a tag ref, and the issuer must be
+`https://token.actions.githubusercontent.com`. Anything else means the artifact
+did not come from this project's release pipeline.
+
+**SBOM.** Each release attaches an SPDX-2.3 JSON Software Bill of Materials
+(`*.spdx.json`) per archive, for dependency review and provenance.
+
+**Homebrew and `go install`** do not verify Cosign signatures automatically:
+Homebrew verifies the formula's pinned SHA-256 against the release artifact, and
+`go install` builds from source against the Go module checksum database
+(`go.sum`). If you require signature verification specifically, use the release
+binaries or the container image and run the `cosign verify` commands above.
+
 ## Reporting a Vulnerability
 
 If you discover a security vulnerability, **please do not open a public GitHub issue**.
@@ -43,6 +87,8 @@ following are in scope:
   Markdown output
 - Vulnerabilities in the GitHub Action wrapper (command injection via
   inputs, token exposure in logs)
+- A release artifact or Homebrew formula whose Cosign signature fails
+  verification, or whose checksum does not match the signed `checksums.txt`
 
 ## Out of Scope
 
