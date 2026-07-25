@@ -1,0 +1,48 @@
+# gitleaks config for MobileGate — https://github.com/gitleaks/gitleaks
+#
+# MG-001 is a secret-detection rule; its test fixtures deliberately
+# contain strings shaped like real provider credentials (AWS AKIA,
+# GCP AIzaSy, Stripe sk_live_, Slack xoxb-, RSA/PKCS8 private-key
+# headers) — see CONTRIBUTING.md's "Test fixtures" section. A
+# secret-detection tool whose own test data doesn't look like a
+# secret isn't testing anything real. This file tells the gitleaks
+# CLI (and any gitleaks-based CI step) to ignore exactly those known,
+# synthetic, self-authored fixture locations — nowhere else.
+#
+# This does NOT touch GitHub's own push protection, which is a
+# separate scanner with its own allowlisting mechanism (an "Allow
+# secret" action in the GitHub UI, per detection, when it fires) —
+# see CONTRIBUTING.md.
+#
+# Scoped by exact path, not a broad regex, so a real secret
+# accidentally committed anywhere else in the repo still gets caught.
+# Verified empirically before committing: `gitleaks detect --no-git`
+# against this repo with no config flags exactly the 5 fixture strings
+# below and nothing else; with this config, zero findings; a
+# deliberately planted fake secret in a non-fixture path was still
+# caught and then removed (see the PR that introduced this file for
+# that verification run).
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "MG-001 test fixtures: synthetic, self-authored, pattern-shaped credentials used to test the hardcoded-secret rule itself — not real leaked secrets"
+paths = [
+  # Positive/negative fixture suite for MG-001, incl. the AWS/GCP/
+  # Stripe/Slack/private-key strings gitleaks' default ruleset
+  # actually flags today (confirmed via a bare `gitleaks detect` run).
+  '''^internal/engine/mg001_fixtures_test\.go$''',
+  # AKIA/AIzaSy/sk_live_ literals used to unit-test the entropy/pattern
+  # matcher directly. Gitleaks' current default ruleset doesn't happen
+  # to flag these particular strings, but GitHub push protection does
+  # (CONTRIBUTING.md), so this is allowlisted defensively rather than
+  # waiting for a gitleaks rule update to catch up.
+  '''^internal/engine/secrets_test\.go$''',
+  # Test-fixture APKs and any other fixture assets. Currently empty —
+  # testdata/real/'s corpus is fetched on demand and never committed
+  # (see testdata/real/README.md) — but this is the one directory
+  # CONTRIBUTING.md designates for fixture content, so new fixture
+  # files landing here don't need a second PR to also update this file.
+  '''^testdata/''',
+]
