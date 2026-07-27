@@ -86,11 +86,11 @@ by whatever's pulling the image.
 `go install` requires `$(go env GOPATH)/bin` on `PATH`, and the binary
 it produces has no version injected — `mobilegate -version` will show
 `0.0.0-dev` and say so explicitly, since `go install` doesn't run
-goreleaser's `-ldflags` step. That's fine for trying it out, but a
-`scanner_version` that doesn't correlate to anything is a real gap when
-correlating a bug report's JSON/SARIF output back to a specific build —
-for anything beyond a quick local try, prefer one of the other three
-paths above, all of which carry a real version.
+goreleaser's `-ldflags` step. That's fine for trying it out. But an
+uncorrelated `scanner_version` is a real gap when matching a bug
+report's JSON/SARIF output back to a specific build — use one of the
+other three paths above for anything beyond a quick local try, since
+all of them carry a real version.
 
 **Build from source** (for contributors — see `CONTRIBUTING.md`):
 
@@ -134,13 +134,12 @@ for the full mechanism and a worked example.
 ## Verifying releases
 
 Every release archive is checksummed (`checksums.txt`) and keyless-signed
-with [Cosign](https://docs.sigstore.dev/cosign/) — there's no private
-signing key for this project to leak or rotate; the signature instead
-proves the artifact came from this repo's own GitHub Actions release
-workflow. `checksums.txt` itself is what's signed
-(`checksums.txt.sigstore.json`); since it contains a hash of every
-archive and SBOM in the release, one verified signature covers all of
-them transitively:
+with [Cosign](https://docs.sigstore.dev/cosign/). There's no private
+signing key for this project to leak or rotate — the signature proves
+the artifact came from this repo's own GitHub Actions release workflow.
+`checksums.txt` itself is what's signed (`checksums.txt.sigstore.json`);
+it contains a hash of every archive and SBOM in the release, so one
+verified signature covers all of them transitively:
 
 ```sh
 # 1. Verify checksums.txt was signed by this repo's own release workflow
@@ -191,17 +190,18 @@ status. That documentation is the actual spec — this table is a
 summary of it, not the other way around.
 
 **MG-004** passes its own negative-fixture suite with zero false
-positives but ships warning-tier anyway. The reason isn't raw finding
-volume — it's that the manifest alone can't distinguish a
-protocol-mandated export from an accidental one. Real apps' exported-
+positives but ships warning-tier anyway. Raw finding volume isn't the
+reason. The manifest alone can't distinguish a protocol-mandated
+export from an accidental one. Real apps' exported-
 component surface is dominated by patterns that are *supposed* to be
 exported: media-session playback services, `CustomTabsService`
 implementing the Chrome Custom Tabs cross-app contract, widget
 receivers, launcher activities. A targeted investigation into the
-narrowest defensible blocking tier — first-party service/provider
-findings only, leaving the noisier activity/receiver surface at
-warning-tier — still shrank from 9 candidates to roughly 3–5 real ones,
-concentrated in a single app out of twelve. See
+narrowest defensible blocking tier looked at first-party
+service/provider findings only, leaving the noisier activity/receiver
+surface at warning-tier. Even that narrower set shrank from 9
+candidates to roughly 3–5 real ones, concentrated in a single app out
+of twelve. See
 [DESIGN.md](DESIGN.md#mg-004-why-it-isnt-blocking) for the full
 investigation and exact numbers.
 
@@ -335,10 +335,10 @@ that wants to branch on the result beyond the action's own exit code.
 
 ### Behavior worth knowing
 
-A `BLOCKED` result must still get its PR comment posted — that's the
-whole point, that's when the comment matters most. The action posts/
-updates the comment regardless of the result, and only then exits with
-the scan's real exit code as its last step. Every comment carries a
+A `BLOCKED` result must still get its PR comment posted — that's when
+the comment matters most. The action posts/updates the comment
+regardless of the result, and only then exits with the scan's real
+exit code as its last step. Every comment carries a
 hidden marker and is **updated in place** on each run — re-running the
 workflow never produces a second comment.
 
@@ -414,12 +414,6 @@ checks on every push and PR. `.github/workflows/release.yml` runs
 `goreleaser release` on a pushed `v*` tag — that's what publishes the
 binaries `action.yml` fetches; see `.goreleaser.yml`.
 
-**Pushing changes to `.github/workflows/*.yml` needs a token with the
-`workflow` OAuth scope.** A `gh auth login` session (or a PAT) without
-it gets rejected with `refusing to allow an OAuth App to create or
-update workflow ... without workflow scope` — not obvious the first
-time you hit it. Fix: `gh auth refresh -s workflow`.
-
 See `CLAUDE.md` for the project's hard constraints (Go-only, no
 shelling out to JVM tooling, synthetic-fixtures-only, etc.) and
 `mobile-security-release-gate-build-prompt-v2.1.md` for the full
@@ -437,8 +431,7 @@ what that review usually asks for. Direct dependencies
 compatible.
 
 MG-001's credential-pattern *shapes* (not code) are adapted from
-gitleaks' and trufflehog's public rule sets, cross-checked against each
-provider's own published token-format documentation — see
+gitleaks' and trufflehog's public rule sets — see
 `rules/MG-001-hardcoded-secret.yaml`'s header for full provenance.
 
 ## Authors

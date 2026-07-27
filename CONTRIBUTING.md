@@ -104,6 +104,12 @@ go vet ./... && go vet -tags oracle ./...
 go test ./...
 ```
 
+**Pushing changes to `.github/workflows/*.yml` needs a token with the
+`workflow` OAuth scope.** A `gh auth login` session (or a PAT) without
+it gets rejected with `refusing to allow an OAuth App to create or
+update workflow ... without workflow scope` — not obvious the first
+time you hit it. Fix: `gh auth refresh -s workflow`.
+
 ## Cutting a release
 
 Pushing a `v*` tag triggers `.github/workflows/release.yml`, which runs
